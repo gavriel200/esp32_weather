@@ -17,6 +17,9 @@ def main():
     with open(buffers_file_path, "w", encoding="utf-8") as file:
         pass
 
+    with open(buffers_file_path, "a", encoding="utf-8") as file:
+        file.write("#include <stdint.h>\n\n")
+
     images = os.listdir(images_folder_path)
 
     for image in images:
@@ -48,8 +51,6 @@ def main():
 
         image_name = image.split(".")[0]
         with open(buffers_file_path, "a", encoding="utf-8") as file:
-            file.write("#include <stdint.h>\n\n")
-
             file.write(f"// {image_name}\n")
             file.write(f"uint16_t width_{image_name} = {width};\n")
             file.write(f"uint16_t height_{image_name} = {height};\n")
