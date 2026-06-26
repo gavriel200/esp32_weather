@@ -1,19 +1,3 @@
-/*
- * WeAct 4.2" E-Paper (SSD1683) — ESP32 IDF driver
- *
- * Wiring:
- *   SDA  (MOSI) → GPIO 23
- *   SCL  (CLK)  → GPIO 18
- *   CS          → GPIO 5
- *   D/C         → GPIO 15
- *   RES  (RST)  → GPIO 4
- *   BUSY        → GPIO 34
- *
- * Display: 400 x 300, black/white, SSD1683 controller
- *   BW RAM:  1 bit per pixel, 1 = white, 0 = black
- *   Total:   400 * 300 / 8 = 15000 bytes
- */
-
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
@@ -253,96 +237,36 @@ static void epd_init_sequence(void) {
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-/*
- * Fill the BW RAM entirely with one byte value and trigger a full refresh.
- *
- *   fill_byte = 0xFF  →  all white  (bit 1 = white on SSD1683)
- *   fill_byte = 0x00  →  all black  (bit 0 = black)
- *   fill_byte = 0xAA  →  checkerboard
- *   fill_byte = 0x55  →  inverse checkerboard
- *
- * The red RAM (0x26) is filled with 0x00 (no red) so only BW RAM matters.
- */
 static void epd_fill_and_refresh(uint8_t fill_byte) {
-  /* Reset the RAM cursor to (0,0) before writing */
-  spi_write_command(CMD_SET_RAM_X_COUNTER);
-  spi_write_data(0x00);
-  spi_write_command(CMD_SET_RAM_Y_COUNTER);
-  spi_write_data(0x00);
-  spi_write_data(0x00);
+  epd_set_window();
 
   /* Write BW RAM — 15 000 bytes */
   spi_write_command(CMD_WRITE_BW_RAM);
-  gpio_set_level(PIN_DC, 1); /* data mode for the bulk transfer */
+  gpio_set_level(PIN_DC, 1);
   for (int i = 0; i < EPD_BYTES; i++) {
     spi_write_byte(fill_byte);
   }
 
-  /* Clear red RAM so no red pixels interfere (0x00 = no red) */
-  spi_write_command(CMD_SET_RAM_X_COUNTER);
-  spi_write_data(0x00);
-  spi_write_command(CMD_SET_RAM_Y_COUNTER);
-  spi_write_data(0x00);
-  spi_write_data(0x00);
-
-  spi_write_command(CMD_WRITE_RED_RAM);
-  gpio_set_level(PIN_DC, 1);
-  for (int i = 0; i < EPD_BYTES; i++) {
-    spi_write_byte(0x00); /* 0x00 = no red pixels */
-  }
-
-  /* Full refresh sequence:
-     0xF7 = enable clock, enable analog, display update, disable analog, disable
-     clock */
   spi_write_command(CMD_DISP_UPDATE_CTRL2);
   spi_write_data(0xF7);
   spi_write_command(CMD_MASTER_ACTIVATION);
-  wait_busy(); /* wait for refresh to complete (~3 s) */
+  wait_busy();
 }
 
-/*
- * Alternative: use the hardware auto-fill command (faster, simpler).
- * 0x46 fills BW RAM; 0x47 fills red RAM.
- * Kept here as a reference — epd_fill_and_refresh() above is the reliable path.
- */
-static void epd_auto_fill_and_refresh(uint8_t bw_byte, uint8_t red_byte) {
+static void epd_write_fill(uint8_t bw_byte) {
+  epd_set_window();
+
   spi_write_command(CMD_AUTO_WRITE_BW_RAM);
   spi_write_data(bw_byte);
   wait_busy();
 
-  spi_write_command(CMD_AUTO_WRITE_RED_RAM);
-  spi_write_data(red_byte);
-  wait_busy();
-
   spi_write_command(CMD_DISP_UPDATE_CTRL2);
   spi_write_data(0xF7);
   spi_write_command(CMD_MASTER_ACTIVATION);
   wait_busy();
 }
 
-/*
- * Write a full-screen pixel buffer to BW RAM and trigger a refresh.
- *
- * buf  : exactly EPD_BYTES (15 000) bytes.
- *        Each byte holds 8 horizontal pixels, MSB first (leftmost pixel).
- *        Bit = 1 → white,  bit = 0 → black.
- *
- * Layout in memory:
- *   buf[0]       = pixels (0,0)..(7,0)     — row 0, columns 0-7
- *   buf[1]       = pixels (8,0)..(15,0)    — row 0, columns 8-15
- *   …
- *   buf[49]      = pixels (392,0)..(399,0) — row 0, columns 392-399
- *   buf[50]      = pixels (0,1)..(7,1)     — row 1, columns 0-7
- *   …
- *   buf[14999]   = pixels (392,299)..(399,299)
- *
- * To set pixel (x, y):
- *   byte index  = y * (EPD_WIDTH / 8) + x / 8
- *   bit  mask   = 0x80 >> (x % 8)
- *   white: buf[idx] |=  mask
- *   black: buf[idx] &= ~mask
- */
-static void epd_write_pixels(const uint8_t* buf) {
+static void epd_write_screen(const uint8_t* buf) {
   /* Reset cursor to (0,0) */
   spi_write_command(CMD_SET_RAM_X_COUNTER);
   spi_write_data(0x00);
@@ -377,33 +301,45 @@ static void epd_write_pixels(const uint8_t* buf) {
   wait_busy();
 }
 
-static void epd_write_block(uint16_t x, uint16_t y, uint16_t hight,
-                            uint16_t width, const uint8_t* buf) {
-  /* Reset cursor to (0,0) */
+static void epd_write_block(uint16_t x, uint16_t y, uint16_t width,
+                            uint16_t height, const uint8_t* buf) {
+  // the width and x must be dividable by 8
+  if (x % 8 != 0 || width % 8 != 0) {
+    return;
+  }
+
+  // check we are not going out of bounds
+  if (x + width > EPD_WIDTH || y + width > EPD_HEIGHT) {
+    return;
+  }
+
+  if (height <= 0 || width <= 0) {
+    return;
+  }
+
+  // set boundaries
+  spi_write_command(CMD_SET_RAM_X_ADDR);
+  spi_write_data(x / 8);
+  spi_write_data((x + width - 8) / 8);
+
+  spi_write_command(CMD_SET_RAM_Y_ADDR);
+  spi_write_data(y & 0xFF);
+  spi_write_data(y >> 8);
+  spi_write_data((y + height - 1) & 0xFF);
+  spi_write_data((y + height - 1) >> 8);
+
+  // set cursor
   spi_write_command(CMD_SET_RAM_X_COUNTER);
-  spi_write_data(0x00);
+  spi_write_data(x / 8);
   spi_write_command(CMD_SET_RAM_Y_COUNTER);
-  spi_write_data(0x00);
-  spi_write_data(0x00);
+  spi_write_data(y & 0xff);
+  spi_write_data(y >> 8);
 
   /* Stream the BW buffer pixel-byte by pixel-byte */
   spi_write_command(CMD_WRITE_BW_RAM);
   gpio_set_level(PIN_DC, 1);
-  for (int i = 0; i < EPD_BYTES; i++) {
+  for (int i = 0; i < ((width / 8) * height); i++) {
     spi_write_byte(buf[i]);
-  }
-
-  /* Clear red RAM (no red pixels) */
-  spi_write_command(CMD_SET_RAM_X_COUNTER);
-  spi_write_data(0x00);
-  spi_write_command(CMD_SET_RAM_Y_COUNTER);
-  spi_write_data(0x00);
-  spi_write_data(0x00);
-
-  spi_write_command(CMD_WRITE_RED_RAM);
-  gpio_set_level(PIN_DC, 1);
-  for (int i = 0; i < EPD_BYTES; i++) {
-    spi_write_byte(0x00);
   }
 
   /* Full refresh */
@@ -435,61 +371,15 @@ void app_main(void) {
   ESP_LOGI(TAG, "Waiting 3 seconds");
   vTaskDelay(pdMS_TO_TICKS(3000));
 
-  /* ── Step 2: Toggle black / white a few times ── */
-  const uint8_t patterns[] = {
-      0x00, /* all black */
-      0xFF, /* all white */
-      0x00, /* all black */
-      0xFF, /* all white */
+  ESP_LOGI(TAG, "test");
+  uint8_t buf[] = {
+      0xaa,
+      0xaa,
+      0x55,
+      0x55,
   };
-
-  for (int i = 0; i < (int)(sizeof(patterns) / sizeof(patterns[0])); i++) {
-    const char* label = (patterns[i] == 0xFF) ? "white" : "black";
-    ESP_LOGI(TAG, "Filling screen: %s", label);
-    epd_fill_and_refresh(patterns[i]);
-    vTaskDelay(pdMS_TO_TICKS(2000));
-  }
-
-  /* ── Step 3: Per-pixel demo using epd_write_pixels() ── */
-  ESP_LOGI(TAG, "Per-pixel demo");
-
-  /*
-   * Allocate a frame buffer on the heap (15 000 bytes — too big for stack).
-   * Fill it pixel by pixel to draw a simple pattern:
-   *   - white background
-   *   - black border (1 pixel wide)
-   *   - black diagonal line from top-left to bottom-right
-   */
-  uint8_t* fb = malloc(EPD_BYTES);
-  if (fb) {
-    /* Start with all-white */
-    memset(fb, 0xFF, EPD_BYTES);
-
-    for (int y = 0; y < EPD_HEIGHT; y++) {
-      for (int x = 0; x < EPD_WIDTH; x++) {
-        bool black = false;
-
-        /* 1-pixel border */
-        if (x == 0 || x == EPD_WIDTH - 1 || y == 0 || y == EPD_HEIGHT - 1) {
-          black = true;
-        }
-
-        /* Diagonal line (scale x to match y range) */
-        if (x == (y * EPD_WIDTH / EPD_HEIGHT)) {
-          black = true;
-        }
-
-        if (black) {
-          int idx = y * (EPD_WIDTH / 8) + x / 8;
-          int bit = 0x80 >> (x % 8);
-          fb[idx] &= ~bit; /* clear bit = black */
-        }
-      }
-    }
-
-    epd_write_pixels(fb);
-    free(fb);
-  }
+  epd_write_block(8, 2, 16, 2, buf);
+  // 0 - 7 | 8 - 15 | 16 - 23 | 24 - 31
 
   ESP_LOGI(TAG, "Done.");
   /* The display holds its image with no power needed — nothing more to do */
