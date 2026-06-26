@@ -1,0 +1,20 @@
+# --- PlatformIO Core Artifacts ---
+.pio/
+.pioenvs/
+.piolibdeps/
+*.orig
+
+# --- VS Code & IDE Settings ---
+.vscode/
+.clang_analyzer/
+.gcc-flags.json
+
+# --- ESP-IDF Framework Specifics ---
+sdkconfig
+sdkconfig.old
+dependencies.lock
+managed_components/
+
+# --- Operating System & General Trashes ---
+.DS_Store
+Thumbs.db
