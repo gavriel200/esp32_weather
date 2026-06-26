@@ -53,7 +53,7 @@ void epd_init() {
   wait_busy();
 }
 
-void epd_set_full_window(void) {
+void epd_set_full_window() {
   /* Set RAM X address window: bytes 0 – 49  (pixels 0 – 399)
      Each byte holds 8 pixels, so XEnd = (400/8) - 1 = 49 = 0x31 */
   spi_write_command(CMD_SET_RAM_X_ADDR);

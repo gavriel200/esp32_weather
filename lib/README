@@ -32,7 +32,7 @@ Example contents of `src/main.c` using Foo and Bar:
 #include <Foo.h>
 #include <Bar.h>
 
-int main (void)
+int main ()
 {
   ...
 }

@@ -13,7 +13,7 @@ void time_sync_notification_cb(struct timeval* tv) {
   // tv->tv_sec is the current Unix timestamp
 }
 
-void initialize_sntp() {
+void time_sync_init() {
   ESP_LOGI(TAG, "Initializing SNTP...");
 
   // 1. Set the sync mode
@@ -32,7 +32,7 @@ void initialize_sntp() {
   esp_sntp_init();
 }
 
-void wait_for_time_sync(void) {
+void time_sync_wait_for_sync() {
   // Block until the clock is set (with a timeout)
   int retry = 0;
   const int max_retries = 15;
@@ -50,18 +50,27 @@ void wait_for_time_sync(void) {
 
   // Now set the timezone (important!)
   // Format: POSIX TZ string
-  setenv("TZ", "UTC+3", 1);  // UTC
+  setenv("TZ", "UTC-3", 1);  // UTC
   tzset();                   // apply the TZ variable
 }
 
-void print_current_time() {
+current_date_s time_sync_get_date() {
   time_t now;
   struct tm timeinfo;
 
   time(&now);                    // get current Unix timestamp
   localtime_r(&now, &timeinfo);  // convert to local time struct
 
-  char time_str[64];
-  strftime(time_str, sizeof(time_str), "%d-%m-%Y %a", &timeinfo);
-  ESP_LOGI(TAG, "Current date: %s", time_str);
+  current_date_s current_date = {0};
+
+  char buffer_test[100];
+  strftime(buffer_test, sizeof(buffer_test), "%H:%M:%S", &timeinfo);
+  ESP_LOGI(TAG, "time: %s", buffer_test);
+
+  strftime(current_date.date, sizeof(current_date.date), "%d/%m/%Y", &timeinfo);
+  strftime(current_date.day, sizeof(current_date.day), "%a", &timeinfo);
+  ESP_LOGI(TAG, "date: %s", current_date.date);
+  ESP_LOGI(TAG, "date: %s", current_date.day);
+
+  return current_date;
 }

@@ -5,7 +5,7 @@
 
 static spi_device_handle_t spi_epd;
 
-void spi_init(void) {
+void spi_init() {
   spi_bus_config_t buscfg = {
       .mosi_io_num = PIN_MOSI,
       .miso_io_num = -1,

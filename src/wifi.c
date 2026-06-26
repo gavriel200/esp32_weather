@@ -1,4 +1,4 @@
-#include "http.h"
+#include "wifi.h"
 
 #include <stdbool.h>
 #include <stdlib.h>
@@ -8,8 +8,11 @@
 #include "esp_crt_bundle.h"
 #include "esp_event.h"
 #include "esp_http_client.h"
+#include "esp_log.h"
 #include "esp_wifi.h"
 #include "nvs_flash.h"
+
+static const char* TAG = "wifi";
 
 // Buffer to accumulate response
 static char response_buffer[8192];
@@ -67,7 +70,7 @@ esp_err_t http_event_handler(esp_http_client_event_t* evt) {
   return ESP_OK;
 }
 
-void do_http_get() {
+void wifi_http_get() {
   response_len = 0;
   memset(response_buffer, 0, sizeof(response_buffer));
 
@@ -88,50 +91,50 @@ void do_http_get() {
 
   if (err == ESP_OK) {
     int status = esp_http_client_get_status_code(client);
-    printf("HTTP Status: %d\n", status);
-    printf("Response: %s\n", response_buffer);
+    ESP_LOGI(TAG, "HTTP Status: %d\n", status);
+    ESP_LOGI(TAG, "Response: %s\n", response_buffer);
   } else {
-    printf("HTTP request failed: %s\n", esp_err_to_name(err));
+    ESP_LOGI(TAG, "HTTP request failed: %s\n", esp_err_to_name(err));
   }
 
   esp_http_client_cleanup(client);
 }
 
-void get_current_temp() {
+current_temp_s wifi_get_current_temp() {
+  current_temp_s current_temp = {0};
+
   cJSON* root = cJSON_Parse(response_buffer);
   if (root == NULL) {
-    printf("JSON parse error!\n");
-    return;
+    ESP_LOGI(TAG, "JSON parse error!\n");
+    return current_temp;
   }
 
   // All three fields live inside the "daily" object
   cJSON* daily = cJSON_GetObjectItem(root, "daily");
   if (daily == NULL) {
-    printf("No 'daily' key found\n");
+    ESP_LOGI(TAG, "No 'daily' key found\n");
     cJSON_Delete(root);
-    return;
-  }
-
-  // "time" is an array of date strings — get index 0
-  cJSON* time_arr = cJSON_GetObjectItem(daily, "time");
-  cJSON* date = cJSON_GetArrayItem(time_arr, 0);
-  if (cJSON_IsString(date)) {
-    printf("Date: %s\n", date->valuestring);
+    return current_temp;
   }
 
   // "temperature_2m_max" is also inside daily, not root
   cJSON* max_arr = cJSON_GetObjectItem(daily, "temperature_2m_max");
   cJSON* temp_high = cJSON_GetArrayItem(max_arr, 0);
   if (cJSON_IsNumber(temp_high)) {
-    printf("Temp high: %.1f\n", temp_high->valuedouble);
+    ESP_LOGI(TAG, "Temp high: %.1f\n", temp_high->valuedouble);
   }
 
   // Same for min
   cJSON* min_arr = cJSON_GetObjectItem(daily, "temperature_2m_min");
   cJSON* temp_low = cJSON_GetArrayItem(min_arr, 0);
   if (cJSON_IsNumber(temp_low)) {
-    printf("Temp low: %.1f\n", temp_low->valuedouble);
+    ESP_LOGI(TAG, "Temp low: %.1f\n", temp_low->valuedouble);
   }
 
+  snprintf(current_temp.temp, sizeof(current_temp.temp), "%.1f-%.1fc",
+           temp_low->valuedouble, temp_high->valuedouble);
+
   cJSON_Delete(root);
+
+  return current_temp;
 }
