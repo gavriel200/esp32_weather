@@ -1,0 +1,137 @@
+#include "http.h"
+
+#include <stdbool.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "cJSON.h"
+#include "esp_crt_bundle.h"
+#include "esp_event.h"
+#include "esp_http_client.h"
+#include "esp_wifi.h"
+#include "nvs_flash.h"
+
+// Buffer to accumulate response
+static char response_buffer[8192];
+static int response_len = 0;
+
+void wifi_init() {
+  nvs_flash_init();
+  esp_netif_init();
+  esp_event_loop_create_default();
+  esp_netif_create_default_wifi_sta();
+
+  wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
+  esp_wifi_init(&cfg);
+
+  wifi_config_t wifi_config = {
+      .sta =
+          {
+              .ssid = "GTA",
+              .password = "IKEA4TW1",
+
+          },
+
+  };
+
+  esp_wifi_set_mode(WIFI_MODE_STA);
+  esp_wifi_set_config(WIFI_IF_STA, &wifi_config);
+  esp_wifi_start();
+  esp_wifi_connect();
+
+  vTaskDelay(pdMS_TO_TICKS(3000));  // wait for connection
+}
+
+esp_err_t http_event_handler(esp_http_client_event_t* evt) {
+  switch (evt->event_id) {
+    case HTTP_EVENT_ON_DATA:
+      // Append incoming chunk to buffer
+      if (response_len + evt->data_len < sizeof(response_buffer)) {
+        memcpy(response_buffer + response_len, evt->data, evt->data_len);
+        response_len += evt->data_len;
+        response_buffer[response_len] = '\0';  // null-terminate
+      }
+      break;
+
+    case HTTP_EVENT_ON_FINISH:
+      // Full response received — handle it here or set a flag
+      break;
+
+    case HTTP_EVENT_DISCONNECTED:
+      response_len = 0;  // reset on disconnect
+      break;
+
+    default:
+      break;
+  }
+  return ESP_OK;
+}
+
+void do_http_get() {
+  response_len = 0;
+  memset(response_buffer, 0, sizeof(response_buffer));
+
+  esp_http_client_config_t config = {
+      .url =
+          "https://api.open-meteo.com/v1/"
+          "forecast?latitude=31.5&longitude=34.75&daily=temperature_2m_max,"
+          "temperature_2m_min&hourly=temperature_2m",  // your endpoint
+      .event_handler = http_event_handler,
+      .method = HTTP_METHOD_GET,
+      .skip_cert_common_name_check = true,  // ← skips hostname verification
+      .crt_bundle_attach = esp_crt_bundle_attach,  // ← use built-in CA bundle
+
+  };
+
+  esp_http_client_handle_t client = esp_http_client_init(&config);
+  esp_err_t err = esp_http_client_perform(client);
+
+  if (err == ESP_OK) {
+    int status = esp_http_client_get_status_code(client);
+    printf("HTTP Status: %d\n", status);
+    printf("Response: %s\n", response_buffer);
+  } else {
+    printf("HTTP request failed: %s\n", esp_err_to_name(err));
+  }
+
+  esp_http_client_cleanup(client);
+}
+
+void get_current_temp() {
+  cJSON* root = cJSON_Parse(response_buffer);
+  if (root == NULL) {
+    printf("JSON parse error!\n");
+    return;
+  }
+
+  // All three fields live inside the "daily" object
+  cJSON* daily = cJSON_GetObjectItem(root, "daily");
+  if (daily == NULL) {
+    printf("No 'daily' key found\n");
+    cJSON_Delete(root);
+    return;
+  }
+
+  // "time" is an array of date strings — get index 0
+  cJSON* time_arr = cJSON_GetObjectItem(daily, "time");
+  cJSON* date = cJSON_GetArrayItem(time_arr, 0);
+  if (cJSON_IsString(date)) {
+    printf("Date: %s\n", date->valuestring);
+  }
+
+  // "temperature_2m_max" is also inside daily, not root
+  cJSON* max_arr = cJSON_GetObjectItem(daily, "temperature_2m_max");
+  cJSON* temp_high = cJSON_GetArrayItem(max_arr, 0);
+  if (cJSON_IsNumber(temp_high)) {
+    printf("Temp high: %.1f\n", temp_high->valuedouble);
+  }
+
+  // Same for min
+  cJSON* min_arr = cJSON_GetObjectItem(daily, "temperature_2m_min");
+  cJSON* temp_low = cJSON_GetArrayItem(min_arr, 0);
+  if (cJSON_IsNumber(temp_low)) {
+    printf("Temp low: %.1f\n", temp_low->valuedouble);
+  }
+
+  cJSON_Delete(root);
+}

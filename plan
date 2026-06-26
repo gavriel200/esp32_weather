@@ -1,0 +1,9 @@
+init wifi
+|
+sync clock
+|
+init screen
+|
+first draw - get weather get time draw date and todays weather
+|
+create schedule for draw each 00:00
