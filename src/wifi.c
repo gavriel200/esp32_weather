@@ -1,5 +1,6 @@
 #include "wifi.h"
 
+#include <math.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
@@ -109,7 +110,6 @@ current_temp_s wifi_get_current_temp() {
     return current_temp;
   }
 
-  // All three fields live inside the "daily" object
   cJSON* daily = cJSON_GetObjectItem(root, "daily");
   if (daily == NULL) {
     ESP_LOGI(TAG, "No 'daily' key found\n");
@@ -117,22 +117,44 @@ current_temp_s wifi_get_current_temp() {
     return current_temp;
   }
 
-  // "temperature_2m_max" is also inside daily, not root
+  cJSON* hourly = cJSON_GetObjectItem(root, "hourly");
+  if (daily == NULL) {
+    ESP_LOGI(TAG, "No 'hourly' key found\n");
+    cJSON_Delete(root);
+    return current_temp;
+  }
+
   cJSON* max_arr = cJSON_GetObjectItem(daily, "temperature_2m_max");
   cJSON* temp_high = cJSON_GetArrayItem(max_arr, 0);
   if (cJSON_IsNumber(temp_high)) {
-    ESP_LOGI(TAG, "Temp high: %.1f\n", temp_high->valuedouble);
+    ESP_LOGI(TAG, "Temp high: %.1f", temp_high->valuedouble);
   }
 
-  // Same for min
   cJSON* min_arr = cJSON_GetObjectItem(daily, "temperature_2m_min");
   cJSON* temp_low = cJSON_GetArrayItem(min_arr, 0);
   if (cJSON_IsNumber(temp_low)) {
-    ESP_LOGI(TAG, "Temp low: %.1f\n", temp_low->valuedouble);
+    ESP_LOGI(TAG, "Temp low: %.1f", temp_low->valuedouble);
+  }
+
+  cJSON* code_arr = cJSON_GetObjectItem(daily, "weather_code");
+  cJSON* weather_code = cJSON_GetArrayItem(code_arr, 0);
+  if (cJSON_IsNumber(weather_code)) {
+    ESP_LOGI(TAG, "weather code: %d", weather_code->valueint);
   }
 
   snprintf(current_temp.temp, sizeof(current_temp.temp), "%.1f-%.1fc",
-           temp_low->valuedouble, temp_high->valuedouble);
+           temp_high->valuedouble, temp_low->valuedouble);
+
+  current_temp.weather_code = weather_code->valueint;
+
+  cJSON* temp_arr = cJSON_GetObjectItem(hourly, "temperature_2m");
+  for (size_t i = 0; i < 24; i++) {
+    cJSON* temp = cJSON_GetArrayItem(temp_arr, i);
+    if (cJSON_IsNumber(temp)) {
+      ESP_LOGI(TAG, "time-%d temp: %.1f", i, temp->valuedouble);
+    }
+    current_temp.day_temp[i] = (uint8_t)lroundf(temp->valuedouble);
+  }
 
   cJSON_Delete(root);
 

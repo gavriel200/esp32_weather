@@ -1,5 +1,6 @@
 #include "epd.h"
 
+#include "esp_log.h"
 #include "gpio.h"
 #include "spi.h"
 
@@ -22,6 +23,8 @@
 #define CMD_AUTO_WRITE_RED_RAM 0x47
 #define CMD_SET_RAM_X_COUNTER 0x4E
 #define CMD_SET_RAM_Y_COUNTER 0x4F
+
+static const char* TAG = "edp";
 
 void epd_init() {
   /* Software Reset — clears all registers to default */
@@ -121,15 +124,18 @@ void epd_write_block(uint16_t x, uint16_t y, uint16_t width, uint16_t height,
                      const uint8_t* buf) {
   // the width and x must be dividable by 8
   if (x % 8 != 0 || width % 8 != 0) {
+    ESP_LOGI(TAG, "x and width needs to be dividable by 8");
     return;
   }
 
   // check we are not going out of bounds
   if (x + width > EPD_WIDTH || y + height > EPD_HEIGHT) {
+    ESP_LOGI(TAG, "going out of bounds");
     return;
   }
 
   if (height <= 0 || width <= 0) {
+    ESP_LOGI(TAG, "height and width needs to be more then 0");
     return;
   }
 

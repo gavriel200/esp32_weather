@@ -67,7 +67,7 @@ current_date_s time_sync_get_date() {
   strftime(buffer_test, sizeof(buffer_test), "%H:%M:%S", &timeinfo);
   ESP_LOGI(TAG, "time: %s", buffer_test);
 
-  strftime(current_date.date, sizeof(current_date.date), "%d/%m/%Y", &timeinfo);
+  strftime(current_date.date, sizeof(current_date.date), "%d/%m/%y", &timeinfo);
   strftime(current_date.day, sizeof(current_date.day), "%a", &timeinfo);
   ESP_LOGI(TAG, "date: %s", current_date.date);
   ESP_LOGI(TAG, "date: %s", current_date.day);
