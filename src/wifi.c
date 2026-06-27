@@ -77,8 +77,8 @@ void wifi_http_get() {
   esp_http_client_config_t config = {
       .url =
           "https://api.open-meteo.com/v1/"
-          "forecast?latitude=31.5&longitude=34.75&daily=temperature_2m_max,"
-          "temperature_2m_min&hourly=temperature_2m",  // your endpoint
+          "forecast?latitude=31.5&longitude=34.75&daily=weather_code,"
+          "temperature_2m_max,temperature_2m_min&hourly=temperature_2m",
       .event_handler = http_event_handler,
       .method = HTTP_METHOD_GET,
       .skip_cert_common_name_check = true,  // ← skips hostname verification
