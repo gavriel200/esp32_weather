@@ -10,6 +10,8 @@
 
 static const char* TAG = "weather";
 
+static char* days_order[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+
 void draw_string(char* str, uint16_t x, uint16_t y) {
   uint8_t pnt = 0;
   while (str[pnt] != '\0') {
@@ -73,6 +75,68 @@ void draw_string(char* str, uint16_t x, uint16_t y) {
   }
 }
 
+void draw_string_small(char* str, uint16_t x, uint16_t y) {
+  uint8_t pnt = 0;
+  while (str[pnt] != '\0') {
+    switch (str[pnt]) {
+      case '0':
+        epd_write_block(x + pnt * width_0_small, y, width_0_small,
+                        height_0_small, buf_0_small);
+        break;
+      case '1':
+        epd_write_block(x + pnt * width_1_small, y, width_1_small,
+                        height_1_small, buf_1_small);
+        break;
+      case '2':
+        epd_write_block(x + pnt * width_2_small, y, width_2_small,
+                        height_2_small, buf_2_small);
+        break;
+      case '3':
+        epd_write_block(x + pnt * width_3_small, y, width_3_small,
+                        height_3_small, buf_3_small);
+        break;
+      case '4':
+        epd_write_block(x + pnt * width_4_small, y, width_4_small,
+                        height_4_small, buf_4_small);
+        break;
+      case '5':
+        epd_write_block(x + pnt * width_5_small, y, width_5_small,
+                        height_5_small, buf_5_small);
+        break;
+      case '6':
+        epd_write_block(x + pnt * width_6_small, y, width_6_small,
+                        height_6_small, buf_6_small);
+        break;
+      case '7':
+        epd_write_block(x + pnt * width_7_small, y, width_7_small,
+                        height_7_small, buf_7_small);
+        break;
+      case '8':
+        epd_write_block(x + pnt * width_8_small, y, width_8_small,
+                        height_8_small, buf_8_small);
+        break;
+      case '9':
+        epd_write_block(x + pnt * width_9_small, y, width_9_small,
+                        height_9_small, buf_9_small);
+        break;
+      case '-':
+        epd_write_block(x + pnt * width_dash_small, y, width_dash_small,
+                        height_dash_small, buf_dash_small);
+        break;
+
+      default:
+        ESP_LOGI(TAG, "invalid draw string small: %s", str);
+        break;
+    }
+
+    pnt++;
+    if (pnt > 50) {
+      ESP_LOGI(TAG, "where is the null terminator");
+      break;
+    }
+  }
+}
+
 void draw_day(char* str, uint16_t x, uint16_t y) {
   if (strcmp(str, "Sun") == 0) {
     epd_write_block(x, y, width_Sun, height_Sun, buf_Sun);
@@ -99,6 +163,32 @@ void draw_day(char* str, uint16_t x, uint16_t y) {
   ESP_LOGI(TAG, "invalid draw day: %s", str);
 }
 
+void draw_day_small(char* str, uint16_t x, uint16_t y) {
+  if (strcmp(str, "Sun") == 0) {
+    epd_write_block(x, y, width_Sun_small, height_Sun_small, buf_Sun_small);
+    return;
+  } else if (strcmp(str, "Mon") == 0) {
+    epd_write_block(x, y, width_Mon_small, height_Mon_small, buf_Mon_small);
+    return;
+  } else if (strcmp(str, "Tue") == 0) {
+    epd_write_block(x, y, width_Tue_small, height_Tue_small, buf_Tue_small);
+    return;
+  } else if (strcmp(str, "Wed") == 0) {
+    epd_write_block(x, y, width_Wed_small, height_Wed_small, buf_Wed_small);
+    return;
+  } else if (strcmp(str, "Thu") == 0) {
+    epd_write_block(x, y, width_Thu_small, height_Thu_small, buf_Thu_small);
+    return;
+  } else if (strcmp(str, "Fri") == 0) {
+    epd_write_block(x, y, width_Fri_small, height_Fri_small, buf_Fri_small);
+    return;
+  } else if (strcmp(str, "Sat") == 0) {
+    epd_write_block(x, y, width_Sat_small, height_Sat_small, buf_Sat_small);
+    return;
+  }
+  ESP_LOGI(TAG, "invalid draw day: %s", str);
+}
+
 void draw_weather_code(uint8_t code, uint16_t x, uint16_t y) {
   ESP_LOGI(TAG, "weather code is: %d, x: %d, y: %d", code, x, y);
   if (code == 0) {  // Clear sky
@@ -115,10 +205,10 @@ void draw_weather_code(uint8_t code, uint16_t x, uint16_t y) {
     epd_write_block(x, y, width_cloudy, height_cloudy, buf_cloudy);
 
   } else if (code == 45) {  // Fog
-    epd_write_block(x, y, width_foggy1, height_foggy1, buf_foggy1);
+    epd_write_block(x, y, width_foggy2, height_foggy2, buf_foggy2);
 
   } else if (code == 48) {  // Depositing rime fog
-    epd_write_block(x, y, width_foggy1, height_foggy1, buf_foggy1);
+    epd_write_block(x, y, width_foggy2, height_foggy2, buf_foggy2);
 
   } else if (code == 51) {  // Light drizzle
     epd_write_block(x, y, width_light_rain, height_light_rain, buf_light_rain);
@@ -188,6 +278,127 @@ void draw_weather_code(uint8_t code, uint16_t x, uint16_t y) {
   }
 }
 
+void draw_weather_code_small(uint8_t code, uint16_t x, uint16_t y) {
+  ESP_LOGI(TAG, "weather code is: %d, x: %d, y: %d", code, x, y);
+  if (code == 0) {  // Clear sky
+    epd_write_block(x, y, width_sunny_small, height_sunny_small,
+                    buf_sunny_small);
+
+  } else if (code == 1) {  // Mainly clear
+    epd_write_block(x, y, width_sunny_small, height_sunny_small,
+                    buf_sunny_small);
+
+  } else if (code == 2) {  // Partly cloudy
+    epd_write_block(x, y, width_sunny_cloud_small, height_sunny_cloud_small,
+                    buf_sunny_cloud_small);
+
+  } else if (code == 3) {  // Overcast
+    epd_write_block(x, y, width_cloudy_small, height_cloudy_small,
+                    buf_cloudy_small);
+
+  } else if (code == 45) {  // Fog
+    epd_write_block(x, y, width_foggy2_small, height_foggy2_small,
+                    buf_foggy2_small);
+
+  } else if (code == 48) {  // Depositing rime fog
+    epd_write_block(x, y, width_foggy2_small, height_foggy2_small,
+                    buf_foggy2_small);
+
+  } else if (code == 51) {  // Light drizzle
+    epd_write_block(x, y, width_light_rain_small, height_light_rain_small,
+                    buf_light_rain_small);
+
+  } else if (code == 53) {  // Moderate drizzle
+    epd_write_block(x, y, width_light_rain_small, height_light_rain_small,
+                    buf_light_rain_small);
+
+  } else if (code == 55) {  // Dense drizzle
+    epd_write_block(x, y, width_light_rain_small, height_light_rain_small,
+                    buf_light_rain_small);
+
+  } else if (code == 56) {  // Light freezing drizzle
+    epd_write_block(x, y, width_light_rain_small, height_light_rain_small,
+                    buf_light_rain_small);
+
+  } else if (code == 57) {  // Dense freezing drizzle
+    epd_write_block(x, y, width_heavy_rain_small, height_heavy_rain_small,
+                    buf_heavy_rain_small);
+
+  } else if (code == 61) {  // Slight rain
+    epd_write_block(x, y, width_light_rain_small, height_light_rain_small,
+                    buf_light_rain_small);
+
+  } else if (code == 63) {  // Moderate rain
+    epd_write_block(x, y, width_heavy_rain_small, height_heavy_rain_small,
+                    buf_heavy_rain_small);
+
+  } else if (code == 65) {  // Heavy rain
+    epd_write_block(x, y, width_heavy_rain_small, height_heavy_rain_small,
+                    buf_heavy_rain_small);
+
+  } else if (code == 66) {  // Light freezing rain
+    epd_write_block(x, y, width_heavy_rain_small, height_heavy_rain_small,
+                    buf_heavy_rain_small);
+
+  } else if (code == 67) {  // Heavy freezing rain
+    epd_write_block(x, y, width_heavy_rain_small, height_heavy_rain_small,
+                    buf_heavy_rain_small);
+
+  } else if (code == 71) {  // Slight snow
+    epd_write_block(x, y, width_snow_small, height_snow_small, buf_snow_small);
+
+  } else if (code == 73) {  // Moderate snow
+    epd_write_block(x, y, width_snow_small, height_snow_small, buf_snow_small);
+
+  } else if (code == 75) {  // Heavy snow
+    epd_write_block(x, y, width_snow_small, height_snow_small, buf_snow_small);
+
+  } else if (code == 77) {  // Snow grains
+    epd_write_block(x, y, width_snow_small, height_snow_small, buf_snow_small);
+
+  } else if (code == 80) {  // Slight rain showers
+    epd_write_block(x, y, width_light_rain_small, height_light_rain_small,
+                    buf_light_rain_small);
+
+  } else if (code == 81) {  // Moderate rain showers
+    epd_write_block(x, y, width_heavy_rain_small, height_heavy_rain_small,
+                    buf_heavy_rain_small);
+
+  } else if (code == 82) {  // Violent rain showers
+    epd_write_block(x, y, width_heavy_rain_small, height_heavy_rain_small,
+                    buf_heavy_rain_small);
+
+  } else if (code == 85) {  // Slight snow showers
+    epd_write_block(x, y, width_snow_small, height_snow_small, buf_snow_small);
+
+  } else if (code == 86) {  // Heavy snow showers
+    epd_write_block(x, y, width_snow_small, height_snow_small, buf_snow_small);
+
+  } else if (code == 95) {  // Thunderstorm
+    epd_write_block(x, y, width_storm_small, height_storm_small,
+                    buf_storm_small);
+
+  } else if (code == 96) {  // Thunderstorm with slight hail
+    epd_write_block(x, y, width_storm_small, height_storm_small,
+                    buf_storm_small);
+
+  } else if (code == 99) {  // Thunderstorm with heavy hail
+    epd_write_block(x, y, width_storm_small, height_storm_small,
+                    buf_storm_small);
+  }
+}
+
+uint8_t find_current_day_index(char* current_day) {
+  for (size_t i = 0; i < 7; i++) {
+    if (strcmp(current_day, days_order[i]) == 0) {
+      return i;
+    }
+  }
+
+  printf("invalid day couldnt find in list: %s", current_day);
+  return 0;
+}
+
 void draw_screen() {
   // get the current date
   wifi_http_get();
@@ -224,9 +435,6 @@ void draw_screen() {
   epd_write_block(200, 177, width_day_time, height_day_time, buf_day_time);
 
   for (size_t i = 0; i < 24; i++) {
-    printf("%d\n", current_temp.day_temp[i]);
-    // 24
-    // 177
     epd_write_block(200 + 8 * i, 125 + 50 - current_temp.day_temp[i],
                     width_temp_line, height_temp_line, buf_temp_line);
   }
@@ -236,7 +444,20 @@ void draw_screen() {
 
   draw_string(current_temp.temp, 216, 85);
 
-  draw_weather_code(current_temp.weather_code, 8, 95);
+  draw_weather_code(current_temp.weather_code[0], 8, 95);
+
+  uint8_t current_day_index = find_current_day_index(current_date.day);
+
+  for (size_t i = 0; i < 7; i++) {
+    draw_weather_code_small(current_temp.weather_code[i], 8 + (8 * 7 * i), 205);
+    draw_string_small(current_temp.week_temp[i], 8 + (8 * 7 * i), 260);
+    draw_day_small(days_order[current_day_index], 8 + (56 * i), 280);
+
+    current_day_index++;
+    if (current_day_index >= 7) {
+      current_day_index = 0;
+    }
+  }
 
   refresh_screen();
 

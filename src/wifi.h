@@ -3,8 +3,10 @@
 typedef struct current_temp_s {
   // xxxx-xxxxc + null terminator
   char temp[11];
-  uint8_t weather_code;
+  uint8_t weather_code[7];
   uint8_t day_temp[24];
+  // xx-xx + null terminator
+  char week_temp[7][6];
 } current_temp_s;
 
 void wifi_init();

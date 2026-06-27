@@ -136,16 +136,22 @@ current_temp_s wifi_get_current_temp() {
     ESP_LOGI(TAG, "Temp low: %.1f", temp_low->valuedouble);
   }
 
+  for (size_t i = 0; i < 7; i++) {
+    cJSON* weekday_high_temp = cJSON_GetArrayItem(max_arr, i);
+    cJSON* weekday_low_temp = cJSON_GetArrayItem(min_arr, i);
+    snprintf(current_temp.week_temp[i], sizeof(current_temp.temp), "%d-%d",
+             (uint8_t)lroundf(weekday_high_temp->valuedouble),
+             (uint8_t)lroundf(weekday_low_temp->valuedouble));
+  }
+
   cJSON* code_arr = cJSON_GetObjectItem(daily, "weather_code");
-  cJSON* weather_code = cJSON_GetArrayItem(code_arr, 0);
-  if (cJSON_IsNumber(weather_code)) {
-    ESP_LOGI(TAG, "weather code: %d", weather_code->valueint);
+  for (size_t i = 0; i < 7; i++) {
+    cJSON* weather_code = cJSON_GetArrayItem(code_arr, i);
+    current_temp.weather_code[i] = weather_code->valueint;
   }
 
   snprintf(current_temp.temp, sizeof(current_temp.temp), "%.1f-%.1fc",
            temp_high->valuedouble, temp_low->valuedouble);
-
-  current_temp.weather_code = weather_code->valueint;
 
   cJSON* temp_arr = cJSON_GetObjectItem(hourly, "temperature_2m");
   for (size_t i = 0; i < 24; i++) {
