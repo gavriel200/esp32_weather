@@ -1,7 +1,7 @@
 #include <stdint.h>
 #include <string.h>
 
-void spi_init();
+esp_err_t spi_init();
 
 void spi_write_byte(uint8_t data);
 

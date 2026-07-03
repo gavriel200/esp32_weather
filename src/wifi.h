@@ -9,8 +9,8 @@ typedef struct current_temp_s {
   char week_temp[7][6];
 } current_temp_s;
 
-void wifi_init();
+esp_err_t wifi_init();
 
-void wifi_http_get();
+esp_err_t wifi_http_get();
 
 current_temp_s wifi_get_current_temp();

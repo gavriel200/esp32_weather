@@ -19,14 +19,34 @@ static const char* TAG = "wifi";
 static char response_buffer[8192];
 static int response_len = 0;
 
-void wifi_init() {
-  nvs_flash_init();
-  esp_netif_init();
-  esp_event_loop_create_default();
-  esp_netif_create_default_wifi_sta();
+esp_err_t wifi_init() {
+  esp_err_t status;
+  status = nvs_flash_init();
+  if (status != 0) {
+    ESP_LOGI(TAG, "nvs_flash_init error with status: %d", status);
+    return status;
+  }
 
+  status = esp_netif_init();
+  if (status != 0) {
+    ESP_LOGI(TAG, "esp_netif_init error with status: %d", status);
+    return status;
+  }
+
+  status = esp_event_loop_create_default();
+  if (status != 0) {
+    ESP_LOGI(TAG, "esp_event_loop_create_default error with status: %d",
+             status);
+    return status;
+  }
+
+  esp_netif_create_default_wifi_sta();
   wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
-  esp_wifi_init(&cfg);
+  status = esp_wifi_init(&cfg);
+  if (status != 0) {
+    ESP_LOGI(TAG, "esp_wifi_init error with status: %d", status);
+    return status;
+  }
 
   wifi_config_t wifi_config = {
       .sta =
@@ -38,12 +58,33 @@ void wifi_init() {
 
   };
 
-  esp_wifi_set_mode(WIFI_MODE_STA);
-  esp_wifi_set_config(WIFI_IF_STA, &wifi_config);
-  esp_wifi_start();
-  esp_wifi_connect();
+  status = esp_wifi_set_mode(WIFI_MODE_STA);
+  if (status != 0) {
+    ESP_LOGI(TAG, "esp_wifi_set_mode error with status: %d", status);
+    return status;
+  }
+
+  status = esp_wifi_set_config(WIFI_IF_STA, &wifi_config);
+  if (status != 0) {
+    ESP_LOGI(TAG, "esp_wifi_set_config error with status: %d", status);
+    return status;
+  }
+
+  status = esp_wifi_start();
+  if (status != 0) {
+    ESP_LOGI(TAG, "esp_wifi_start error with status: %d", status);
+    return status;
+  }
+
+  status = esp_wifi_connect();
+  if (status != 0) {
+    ESP_LOGI(TAG, "esp_wifi_connect error with status: %d", status);
+    return status;
+  }
 
   vTaskDelay(pdMS_TO_TICKS(3000));  // wait for connection
+
+  return ESP_OK;
 }
 
 esp_err_t http_event_handler(esp_http_client_event_t* evt) {
@@ -71,7 +112,7 @@ esp_err_t http_event_handler(esp_http_client_event_t* evt) {
   return ESP_OK;
 }
 
-void wifi_http_get() {
+esp_err_t wifi_http_get() {
   response_len = 0;
   memset(response_buffer, 0, sizeof(response_buffer));
 

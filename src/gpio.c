@@ -4,7 +4,11 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-void gpio_init() {
+static const char* TAG = "gpio";
+
+esp_err_t gpio_init() {
+  esp_err_t status;
+
   gpio_config_t out_conf = {
       .pin_bit_mask = (1ULL << PIN_DC) | (1ULL << PIN_RST),
       .mode = GPIO_MODE_OUTPUT,
@@ -22,16 +26,20 @@ void gpio_init() {
       .pull_down_en = GPIO_PULLDOWN_DISABLE,
       .intr_type = GPIO_INTR_DISABLE,
   };
-  gpio_config(&in_conf);
+  status = gpio_config(&in_conf);
+  if (status != 0) {
+    ESP_LOGI(TAG, "gpio_config error with status: %d", status);
+    return status;
+  }
 
   /* Start with RST and DC in known states */
   gpio_set_level(PIN_RST, 1);
   gpio_set_level(PIN_DC, 0);
 
   vTaskDelay(pdMS_TO_TICKS(100));
-}
 
-#include "spi.h"
+  return ESP_OK;
+}
 
 void wait_busy() {
   while (gpio_get_level(PIN_BUSY) == 1) {

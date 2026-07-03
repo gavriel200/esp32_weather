@@ -7,6 +7,6 @@ typedef struct current_date_s {
 
 void time_sync_init();
 
-void time_sync_wait_for_sync();
+esp_err_t time_sync_wait_for_sync();
 
 current_date_s time_sync_get_date();

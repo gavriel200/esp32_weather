@@ -80,7 +80,7 @@ void epd_set_full_window() {
   spi_write_data(0x00); /* Y counter high = 0 */
 }
 
-void refresh_screen() {
+void epd_refresh_screen() {
   epd_set_full_window();
 
   spi_write_command(CMD_WRITE_RED_RAM);

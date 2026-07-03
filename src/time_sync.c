@@ -32,7 +32,7 @@ void time_sync_init() {
   esp_sntp_init();
 }
 
-void time_sync_wait_for_sync() {
+esp_err_t time_sync_wait_for_sync() {
   // Block until the clock is set (with a timeout)
   int retry = 0;
   const int max_retries = 15;
@@ -45,13 +45,15 @@ void time_sync_wait_for_sync() {
 
   if (retry == max_retries) {
     ESP_LOGE(TAG, "Failed to sync time!");
-    return;
+    return ESP_FAIL;
   }
 
   // Now set the timezone (important!)
   // Format: POSIX TZ string
   setenv("TZ", "UTC-3", 1);  // UTC
   tzset();                   // apply the TZ variable
+
+  return ESP_OK;
 }
 
 current_date_s time_sync_get_date() {

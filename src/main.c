@@ -15,28 +15,35 @@ static const char* TAG = "main";
 const char* test = "2026-06-26";
 
 void app_main() {
-  ESP_LOGI(TAG, "wifi init");
-  wifi_init();
+  esp_err_t status = 1;
+
+  while (status != 0) {
+    ESP_LOGI(TAG, "wifi init");
+    status = wifi_init();
+  }
 
   ESP_LOGI(TAG, "time sync init");
   time_sync_init();
 
-  ESP_LOGI(TAG, "wait for sync");
-  time_sync_wait_for_sync();
+  status = 1;
+  while (status != 0) {
+    ESP_LOGI(TAG, "wait for sync");
+    status = time_sync_wait_for_sync();
+  }
 
   ESP_LOGI(TAG, "init drivers:");
 
   ESP_LOGI(TAG, " gpio init");
-  gpio_init();
+  status = gpio_init();
   ESP_LOGI(TAG, " spi init");
-  spi_init();
+  status = spi_init();
 
   ESP_LOGI(TAG, "epaper display init");
   epd_init();
 
   ESP_LOGI(TAG, "cleaning screen");
   epd_clean_screen();
-  refresh_screen();
+  epd_refresh_screen();
 
   ESP_LOGI(TAG, "draw screen");
   draw_screen();

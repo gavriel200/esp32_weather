@@ -11,4 +11,4 @@ void epd_write_block(uint16_t x, uint16_t y, uint16_t width, uint16_t height,
 
 void epd_clean_screen();
 
-void refresh_screen();
+void epd_refresh_screen();

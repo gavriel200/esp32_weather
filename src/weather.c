@@ -399,6 +399,12 @@ uint8_t find_current_day_index(char* current_day) {
   return 0;
 }
 
+void startup_draw() {
+  epd_clean_screen();
+  epd_write_block(48, 130, width_startup, height_startup, buf_startup);
+  epd_refresh_screen();
+}
+
 void draw_screen() {
   // get the current date
   wifi_http_get();
@@ -459,5 +465,5 @@ void draw_screen() {
     }
   }
 
-  refresh_screen();
+  epd_refresh_screen();
 }

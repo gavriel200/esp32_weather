@@ -3,9 +3,12 @@
 #include "driver/spi_master.h"
 #include "gpio.h"
 
+static const char* TAG = "spi";
+
 static spi_device_handle_t spi_epd;
 
-void spi_init() {
+esp_err_t spi_init() {
+  esp_err_t status;
   spi_bus_config_t buscfg = {
       .mosi_io_num = PIN_MOSI,
       .miso_io_num = -1,
@@ -25,10 +28,21 @@ void spi_init() {
       .flags = SPI_DEVICE_HALFDUPLEX,
   };
 
-  ESP_ERROR_CHECK(spi_bus_initialize(SPI2_HOST, &buscfg, SPI_DMA_CH_AUTO));
-  ESP_ERROR_CHECK(spi_bus_add_device(SPI2_HOST, &devcfg, &spi_epd));
+  status = spi_bus_initialize(SPI2_HOST, &buscfg, SPI_DMA_CH_AUTO);
+  if (status != 0) {
+    ESP_LOGI(TAG, "spi_bus_initialize error with status: %d", status);
+    return status;
+  }
+
+  status = spi_bus_add_device(SPI2_HOST, &devcfg, &spi_epd);
+  if (status != 0) {
+    ESP_LOGI(TAG, "spi_bus_add_device error with status: %d", status);
+    return status;
+  }
 
   vTaskDelay(pdMS_TO_TICKS(100));
+
+  return ESP_OK;
 }
 
 void spi_write_byte(uint8_t data) {

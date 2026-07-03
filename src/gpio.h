@@ -5,7 +5,7 @@
 #define PIN_RST 4
 #define PIN_BUSY 34
 
-void gpio_init();
+esp_err_t gpio_init();
 
 void hw_reset();
 
