@@ -6,7 +6,7 @@ buffers_file_path = "src\\buffers.h"
 
 
 def is_white(r, g, b):
-    return r == 255 and g == 255 and b == 255
+    return r >= 240 and g >= 240 and b >= 240
 
 
 def add_bit_to_buffer(current_buffer, white: bool, bit):

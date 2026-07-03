@@ -36,13 +36,10 @@ void app_main() {
 
   ESP_LOGI(TAG, "cleaning screen");
   epd_clean_screen();
+  refresh_screen();
 
   ESP_LOGI(TAG, "draw screen");
   draw_screen();
-
-  // do_http_get();
-
-  // get_current_temp();
 
   ESP_LOGI(TAG, "done");
 }

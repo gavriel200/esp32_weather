@@ -103,8 +103,6 @@ void epd_write_fill(uint8_t fill_byte) {
   for (int i = 0; i < EPD_BYTES; i++) {
     spi_write_byte(fill_byte);
   }
-
-  refresh_screen();
 }
 
 void epd_write_screen(const uint8_t* buf) {
@@ -116,8 +114,6 @@ void epd_write_screen(const uint8_t* buf) {
   for (int i = 0; i < EPD_BYTES; i++) {
     spi_write_byte(buf[i]);
   }
-
-  refresh_screen();
 }
 
 void epd_write_block(uint16_t x, uint16_t y, uint16_t width, uint16_t height,
