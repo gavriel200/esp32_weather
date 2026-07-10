@@ -1,5 +1,8 @@
 #include "draw.h"
 
+#include <stdio.h>
+#include <string.h>
+
 #include "buffers.h"
 #include "epd.h"
 #include "esp_log.h"

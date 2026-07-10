@@ -94,7 +94,7 @@ void weather_cron() {
   current_date = time_sync_get_date();
   current_temp = wifi_get_current_temp();
 
-  if (status != ESP_OK) {
+  if (current_temp.status != ESP_OK) {
     weather_wifi_fail();
     return;
   }
