@@ -1,6 +1,7 @@
 #include "spi.h"
 
 #include "driver/spi_master.h"
+#include "esp_log.h"
 #include "gpio.h"
 
 static const char* TAG = "spi";

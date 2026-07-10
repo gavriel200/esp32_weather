@@ -243,8 +243,8 @@ current_temp_s wifi_get_current_temp() {
   for (size_t i = 0; i < 7; i++) {
     cJSON* weekday_high_temp = cJSON_GetArrayItem(max_arr, i);
     cJSON* weekday_low_temp = cJSON_GetArrayItem(min_arr, i);
-    snprintf(current_temp.week_temp[i], sizeof(current_temp.week_temp[i]),
-             "%d-%d", (uint8_t)lroundf(weekday_high_temp->valuedouble),
+    snprintf(current_temp.week_temp[i], sizeof(current_temp.day_temp), "%d-%d",
+             (uint8_t)lroundf(weekday_high_temp->valuedouble),
              (uint8_t)lroundf(weekday_low_temp->valuedouble));
   }
 

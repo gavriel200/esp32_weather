@@ -1,3 +1,4 @@
+#include <esp_err.h>
 #include <stdint.h>
 #include <string.h>
 

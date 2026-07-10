@@ -1,3 +1,4 @@
+#include <esp_err.h>
 #include <stdint.h>
 
 typedef struct current_temp_s {

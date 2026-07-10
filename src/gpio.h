@@ -1,3 +1,5 @@
+#include <esp_err.h>
+
 #define PIN_MOSI 23
 #define PIN_CLK 18
 #define PIN_CS 5

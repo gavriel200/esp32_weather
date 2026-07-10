@@ -1,3 +1,5 @@
+#include <stdint.h>
+
 static char* days_order[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
 
 void draw_string(char* str, uint16_t x, uint16_t y);
