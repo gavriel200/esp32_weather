@@ -19,6 +19,24 @@ static const char* TAG = "wifi";
 static char response_buffer[8192];
 static int response_len = 0;
 
+static EventGroupHandle_t wifi_event_group;
+static volatile bool wifi_connected = false;
+#define WIFI_CONNECTED_BIT BIT0
+
+static void wifi_event_handler(void* arg, esp_event_base_t event_base,
+                               int32_t event_id, void* event_data) {
+  if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_DISCONNECTED) {
+    wifi_connected = false;
+    xEventGroupClearBits(wifi_event_group, WIFI_CONNECTED_BIT);
+    ESP_LOGW(TAG, "WiFi disconnected, reconnecting...");
+    esp_wifi_connect();  // just re-issue connect, it'll retry
+  } else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
+    wifi_connected = true;
+    xEventGroupSetBits(wifi_event_group, WIFI_CONNECTED_BIT);
+    ESP_LOGI(TAG, "Got IP, connected");
+  }
+}
+
 esp_err_t wifi_init() {
   esp_err_t status;
   status = nvs_flash_init();
@@ -48,25 +66,36 @@ esp_err_t wifi_init() {
     return status;
   }
 
-  wifi_config_t wifi_config = {
-      .sta =
-          {
-              .ssid = "GTA",
-              .password = "IKEA4TW1",
-
-          },
-
-  };
-
   status = esp_wifi_set_mode(WIFI_MODE_STA);
   if (status != 0) {
     ESP_LOGI(TAG, "esp_wifi_set_mode error with status: %d", status);
     return status;
   }
 
+  wifi_config_t wifi_config = {.sta = {.ssid = "GTA", .password = "IKEA4TW1"}};
   status = esp_wifi_set_config(WIFI_IF_STA, &wifi_config);
   if (status != 0) {
     ESP_LOGI(TAG, "esp_wifi_set_config error with status: %d", status);
+    return status;
+  }
+
+  wifi_event_group = xEventGroupCreate();
+  status = esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID,
+                                               &wifi_event_handler, NULL, NULL);
+  if (status != 0) {
+    ESP_LOGI(TAG,
+             "esp_event_handler_instance_register (WIFI_EVENT) error with "
+             "status: %d",
+             status);
+    return status;
+  }
+  status = esp_event_handler_instance_register(IP_EVENT, IP_EVENT_STA_GOT_IP,
+                                               &wifi_event_handler, NULL, NULL);
+  if (status != 0) {
+    ESP_LOGI(
+        TAG,
+        "esp_event_handler_instance_register (IP_EVENT) error with status: %d",
+        status);
     return status;
   }
 
@@ -82,7 +111,12 @@ esp_err_t wifi_init() {
     return status;
   }
 
-  vTaskDelay(pdMS_TO_TICKS(3000));  // wait for connection
+  EventBits_t bits = xEventGroupWaitBits(wifi_event_group, WIFI_CONNECTED_BIT,
+                                         pdFALSE, pdTRUE, pdMS_TO_TICKS(10000));
+  if (!(bits & WIFI_CONNECTED_BIT)) {
+    ESP_LOGE(TAG, "WiFi connect timed out");
+    return ESP_FAIL;
+  }
 
   return ESP_OK;
 }
@@ -112,36 +146,62 @@ esp_err_t http_event_handler(esp_http_client_event_t* evt) {
   return ESP_OK;
 }
 
-esp_err_t wifi_http_get() {
-  response_len = 0;
-  memset(response_buffer, 0, sizeof(response_buffer));
-
-  esp_http_client_config_t config = {
-      .url =
-          "https://api.open-meteo.com/v1/"
-          "forecast?latitude=31.5&longitude=34.75&daily=weather_code,"
-          "temperature_2m_max,temperature_2m_min&hourly=temperature_2m",
-      .event_handler = http_event_handler,
-      .method = HTTP_METHOD_GET,
-      .skip_cert_common_name_check = true,  // ← skips hostname verification
-      .crt_bundle_attach = esp_crt_bundle_attach,  // ← use built-in CA bundle
-
-  };
-
-  esp_http_client_handle_t client = esp_http_client_init(&config);
-  esp_err_t err = esp_http_client_perform(client);
-
-  if (err == ESP_OK) {
-    int status = esp_http_client_get_status_code(client);
-    ESP_LOGI(TAG, "HTTP Status: %d\n", status);
-    ESP_LOGI(TAG, "Response: %s\n", response_buffer);
-  } else {
-    ESP_LOGI(TAG, "HTTP request failed: %s\n", esp_err_to_name(err));
+esp_err_t wifi_check_connection() {
+  if (!wifi_connected) {
+    ESP_LOGW(TAG, "WiFi down, waiting for reconnect...");
+    EventBits_t bits =
+        xEventGroupWaitBits(wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
+                            pdTRUE, pdMS_TO_TICKS(15000));
+    if (!(bits & WIFI_CONNECTED_BIT)) {
+      ESP_LOGE(TAG, "Still no WiFi, skipping this cycle");
+      return ESP_FAIL;
+    }
+    return ESP_OK;
   }
-
-  esp_http_client_cleanup(client);
+  return ESP_OK;
 }
 
+esp_err_t wifi_http_get(void) {
+  const int max_retries = 3;
+  int backoff_ms = 1000;
+
+  for (int attempt = 1; attempt <= max_retries; attempt++) {
+    response_len = 0;
+    memset(response_buffer, 0, sizeof(response_buffer));
+
+    esp_http_client_config_t config = {
+        .url =
+            "https://api.open-meteo.com/v1/"
+            "forecast?latitude=31.5&longitude=34.75"
+            "&daily=weather_code,temperature_2m_max,temperature_2m_min&hourly="
+            "temperature_2m",
+        .event_handler = http_event_handler,
+        .method = HTTP_METHOD_GET,
+        .crt_bundle_attach = esp_crt_bundle_attach,
+        .timeout_ms = 8000,
+    };
+
+    esp_http_client_handle_t client = esp_http_client_init(&config);
+    esp_err_t err = esp_http_client_perform(client);
+    int status = err == ESP_OK ? esp_http_client_get_status_code(client) : -1;
+    esp_http_client_cleanup(client);
+
+    if (err == ESP_OK && status == 200) {
+      return ESP_OK;
+    }
+
+    ESP_LOGW(TAG, "Attempt %d/%d failed (err=%s, status=%d), retrying in %dms",
+             attempt, max_retries, esp_err_to_name(err), status, backoff_ms);
+
+    if (attempt < max_retries) {
+      vTaskDelay(pdMS_TO_TICKS(backoff_ms));
+      backoff_ms *= 2;  // exponential backoff
+    }
+  }
+
+  ESP_LOGE(TAG, "All retry attempts failed");
+  return ESP_FAIL;
+}
 current_temp_s wifi_get_current_temp() {
   current_temp_s current_temp = {0};
 

@@ -11,6 +11,8 @@ typedef struct current_temp_s {
 
 esp_err_t wifi_init();
 
+esp_err_t wifi_check_connection();
+
 esp_err_t wifi_http_get();
 
 current_temp_s wifi_get_current_temp();

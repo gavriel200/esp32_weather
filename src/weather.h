@@ -1,1 +1,3 @@
-void draw_screen();
+
+
+void weather_cron();

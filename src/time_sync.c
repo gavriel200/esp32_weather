@@ -48,7 +48,7 @@ esp_err_t time_sync_wait_for_sync() {
     return ESP_FAIL;
   }
 
-  // Now set the timezone (important!)
+  // Now set the timezone
   // Format: POSIX TZ string
   setenv("TZ", "UTC-3", 1);  // UTC
   tzset();                   // apply the TZ variable
