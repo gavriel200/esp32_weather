@@ -1,5 +1,7 @@
 #include "weather.h"
 
+#include <time.h>
+
 #include "buffers.h"
 #include "draw.h"
 #include "epd.h"
@@ -8,6 +10,12 @@
 #include "freertos/task.h"
 #include "time_sync.h"
 #include "wifi.h"
+
+// Longest single vTaskDelay chunk, in seconds. We sleep in chunks rather
+// than one long delay so we never hand FreeRTOS a tick count close to
+// overflowing, and so a spurious early wakeup just loops back and
+// re-measures instead of misfiring.
+#define SCHEDULER_MAX_CHUNK_SEC 3600
 
 static const char* TAG = "weather";
 
@@ -117,4 +125,53 @@ void weather_cron() {
   weather_draw_week();
 
   epd_refresh_screen();
+}
+
+static time_t weather_next_run_time(time_t now) {
+  struct tm target;
+  localtime_r(&now, &target);
+
+  target.tm_hour = 0;
+  target.tm_min = 1;
+  target.tm_sec = 0;
+  target.tm_isdst = -1;  // let mktime figure out DST for the target day
+
+  time_t target_time = mktime(&target);
+
+  if (target_time <= now) {
+    // Already past 00:01 today - schedule for tomorrow. mktime() normalizes
+    // an out-of-range tm_mday (e.g. day 32), so this handles month/DST
+    // boundaries correctly.
+    target.tm_mday += 1;
+    target.tm_isdst = -1;
+    target_time = mktime(&target);
+  }
+
+  return target_time;
+}
+
+void daily_scheduler_task(void* pvParameters) {
+  (void)pvParameters;
+
+  while (1) {
+    time_t now = time(NULL);
+    time_t next_run = weather_next_run_time(now);
+    double seconds_left = difftime(next_run, now);
+
+    ESP_LOGI(TAG, "next weather cron run in %.0f seconds", seconds_left);
+
+    // Sleep in bounded chunks. This also means that if the device's clock
+    // gets re-synced mid-wait, we're never stuck sleeping past a wildly
+    // wrong original deadline for more than one chunk.
+    while (seconds_left > 0) {
+      double chunk = seconds_left > SCHEDULER_MAX_CHUNK_SEC
+                         ? SCHEDULER_MAX_CHUNK_SEC
+                         : seconds_left;
+      vTaskDelay(pdMS_TO_TICKS((uint32_t)(chunk * 1000)));
+      seconds_left -= chunk;
+    }
+
+    ESP_LOGI(TAG, "running daily weather cron");
+    weather_cron();
+  }
 }
