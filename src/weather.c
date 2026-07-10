@@ -14,22 +14,12 @@ static const char* TAG = "weather";
 static current_date_s current_date;
 static current_temp_s current_temp;
 
-void weather_cron() {
-  ESP_LOGI(TAG, "checking if wifi is connected");
-  esp_err_t status;
-  status = wifi_check_connection();
-  if (status != ESP_OK) {
-    ESP_LOGI(TAG,
-             "failed to connect to wifi with status skipping this cron run");
-    draw_no_wifi();
-    return;
-  }
+void weather_wifi_fail() {
+  ESP_LOGI(TAG, "failed to connect to wifi with status skipping this cron run");
+  draw_no_wifi();
+}
 
-  // get the current date
-  wifi_http_get();
-  current_date = time_sync_get_date();
-  current_temp = wifi_get_current_temp();
-
+void weather_draw_boarders() {
   epd_write_block(192, 8, width_vertical_line, height_vertical_line,
                   buf_vertical_line);
 
@@ -51,26 +41,18 @@ void weather_cron() {
                   height_horizontal_line, buf_horizontal_line);
   epd_write_block(400 - 8 - width_horizontal_line, 250, width_horizontal_line,
                   height_horizontal_line, buf_horizontal_line);
+}
 
+void weather_draw_static_parts() {
   epd_write_block(8, 8, width_whats_the_weather, height_whats_the_weather,
                   buf_whats_the_weather);
   epd_write_block(8, 35, width_pin_point, height_pin_point, buf_pin_point);
   epd_write_block(32, 35, width_ramat_gan, height_ramat_gan, buf_ramat_gan);
   epd_write_block(200, 125, width_day_temp, height_day_temp, buf_day_temp);
   epd_write_block(200, 177, width_day_time, height_day_time, buf_day_time);
+}
 
-  for (size_t i = 0; i < 24; i++) {
-    epd_write_block(200 + 8 * i, 125 + 50 - current_temp.day_temp[i],
-                    width_temp_line, height_temp_line, buf_temp_line);
-  }
-
-  draw_string(current_date.date, 200, 20);
-  draw_day(current_date.day, 336, 20);
-
-  draw_string(current_temp.temp, 216, 85);
-
-  draw_weather_code(current_temp.weather_code[0], 8, 95);
-
+void weather_draw_week() {
   uint8_t current_day_index = draw_find_current_day_index(current_date.day);
 
   for (size_t i = 0; i < 7; i++) {
@@ -83,6 +65,56 @@ void weather_cron() {
       current_day_index = 0;
     }
   }
+}
+
+void weather_cron() {
+  ESP_LOGI(TAG, "checking if wifi is connected");
+  esp_err_t status;
+  status = wifi_check_connection();
+  if (status != ESP_OK) {
+    weather_wifi_fail();
+    return;
+  }
+
+  // get the current date
+  status = wifi_http_get();
+  if (status != ESP_OK) {
+    weather_wifi_fail();
+    return;
+  }
+
+  current_date = time_sync_get_date();
+  current_temp = wifi_get_current_temp();
+
+  if (status != ESP_OK) {
+    weather_wifi_fail();
+    return;
+  }
+
+  // |_____|____
+  weather_draw_boarders();
+
+  // whats the weather Ramat gan
+  weather_draw_static_parts();
+
+  // 10/07/26 Fri
+  draw_string(current_date.date, 200, 20);
+  draw_day(current_date.day, 336, 20);
+
+  // cloudy
+  draw_weather_code(current_temp.weather_code[0], 8, 95);
+
+  // 31.3-19.8c*
+  draw_string(current_temp.temp, 216, 85);
+
+  // -___----_
+  for (size_t i = 0; i < 24; i++) {
+    epd_write_block(200 + 8 * i, 125 + 50 - current_temp.day_temp[i],
+                    width_temp_line, height_temp_line, buf_temp_line);
+  }
+
+  // fri sat sun ...
+  weather_draw_week();
 
   epd_refresh_screen();
 }

@@ -174,7 +174,7 @@ esp_err_t wifi_http_get(void) {
             "https://api.open-meteo.com/v1/"
             "forecast?latitude=31.5&longitude=34.75"
             "&daily=weather_code,temperature_2m_max,temperature_2m_min&hourly="
-            "temperature_2m",
+            "temperature_2m&timezone=Asia%2FJerusalem",
         .event_handler = http_event_handler,
         .method = HTTP_METHOD_GET,
         .crt_bundle_attach = esp_crt_bundle_attach,
@@ -208,6 +208,7 @@ current_temp_s wifi_get_current_temp() {
   cJSON* root = cJSON_Parse(response_buffer);
   if (root == NULL) {
     ESP_LOGI(TAG, "JSON parse error!\n");
+    current_temp.status = ESP_FAIL;
     return current_temp;
   }
 
@@ -215,6 +216,7 @@ current_temp_s wifi_get_current_temp() {
   if (daily == NULL) {
     ESP_LOGI(TAG, "No 'daily' key found\n");
     cJSON_Delete(root);
+    current_temp.status = ESP_FAIL;
     return current_temp;
   }
 
@@ -222,6 +224,7 @@ current_temp_s wifi_get_current_temp() {
   if (daily == NULL) {
     ESP_LOGI(TAG, "No 'hourly' key found\n");
     cJSON_Delete(root);
+    current_temp.status = ESP_FAIL;
     return current_temp;
   }
 
@@ -240,8 +243,8 @@ current_temp_s wifi_get_current_temp() {
   for (size_t i = 0; i < 7; i++) {
     cJSON* weekday_high_temp = cJSON_GetArrayItem(max_arr, i);
     cJSON* weekday_low_temp = cJSON_GetArrayItem(min_arr, i);
-    snprintf(current_temp.week_temp[i], sizeof(current_temp.temp), "%d-%d",
-             (uint8_t)lroundf(weekday_high_temp->valuedouble),
+    snprintf(current_temp.week_temp[i], sizeof(current_temp.week_temp[i]),
+             "%d-%d", (uint8_t)lroundf(weekday_high_temp->valuedouble),
              (uint8_t)lroundf(weekday_low_temp->valuedouble));
   }
 
@@ -264,6 +267,7 @@ current_temp_s wifi_get_current_temp() {
   }
 
   cJSON_Delete(root);
+  current_temp.status = ESP_OK;
 
   return current_temp;
 }

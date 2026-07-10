@@ -62,5 +62,12 @@ void app_main() {
   ESP_LOGI(TAG, "draw screen");
   weather_cron();
 
-  ESP_LOGI(TAG, "done");
+  ESP_LOGI(TAG, "starting cron");
+  xTaskCreate(daily_scheduler_task,  // function
+              "daily_scheduler",     // task name (for debugging)
+              4096,                  // stack size in bytes
+              NULL,                  // parameters (none needed)
+              5,                     // priority
+              NULL                   // task handle (don't need it)
+  );
 }

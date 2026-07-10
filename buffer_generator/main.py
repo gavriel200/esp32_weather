@@ -52,9 +52,9 @@ def main():
         image_name = image.split(".")[0]
         with open(buffers_file_path, "a", encoding="utf-8") as file:
             file.write(f"// {image_name}\n")
-            file.write(f"uint16_t width_{image_name} = {width};\n")
-            file.write(f"uint16_t height_{image_name} = {height};\n")
-            file.write(f"uint8_t buf_{image_name}[] = " + "{")
+            file.write(f"const uint16_t width_{image_name} = {width};\n")
+            file.write(f"const uint16_t height_{image_name} = {height};\n")
+            file.write(f"const uint8_t buf_{image_name}[] = " + "{")
             for buf in buffers:
                 file.write(f"{hex(buf)},")
             file.write("};\n\n")

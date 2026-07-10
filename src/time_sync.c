@@ -48,10 +48,12 @@ esp_err_t time_sync_wait_for_sync() {
     return ESP_FAIL;
   }
 
-  // Now set the timezone
+  // Set the timezone to Israel (IST/IDT with DST rules):
+  //   DST starts the Friday on/after March 23 at 02:00,
+  //   DST ends the last Sunday of October at 02:00.
   // Format: POSIX TZ string
-  setenv("TZ", "UTC-3", 1);  // UTC
-  tzset();                   // apply the TZ variable
+  setenv("TZ", "IST-2IDT,M3.4.4/26,M10.5.0", 1);
+  tzset();  // apply the TZ variable
 
   return ESP_OK;
 }

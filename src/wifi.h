@@ -1,7 +1,8 @@
 #include <stdint.h>
 
 typedef struct current_temp_s {
-  // xxxx-xxxxc + null terminator
+  esp_err_t status;
+  // xx.x-xx.xc + null terminator
   char temp[11];
   uint8_t weather_code[7];
   uint8_t day_temp[24];
