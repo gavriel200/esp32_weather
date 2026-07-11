@@ -2,7 +2,8 @@ from PIL import Image
 import os
 
 images_folder_path = "buffer_generator\\images\\"
-buffers_file_path = "src\\buffers.h"
+buffers_c_file_path = "src\\buffers.c"
+buffers_h_file_path = "src\\buffers.h"
 
 
 def is_white(r, g, b):
@@ -14,11 +15,17 @@ def add_bit_to_buffer(current_buffer, white: bool, bit):
 
 
 def main():
-    with open(buffers_file_path, "w", encoding="utf-8") as file:
+    with open(buffers_c_file_path, "w", encoding="utf-8") as file:
         pass
 
-    with open(buffers_file_path, "a", encoding="utf-8") as file:
-        file.write("#include <stdint.h>\n\n")
+    with open(buffers_c_file_path, "a", encoding="utf-8") as file:
+        file.write('#include "buffers.h"\n\n\n')
+
+    with open(buffers_h_file_path, "w", encoding="utf-8") as file:
+        pass
+
+    with open(buffers_h_file_path, "a", encoding="utf-8") as file:
+        file.write("#pragma once\n#include <stdint.h>\n\n\n")
 
     images = os.listdir(images_folder_path)
 
@@ -50,7 +57,7 @@ def main():
                     current_buffer = 0x00
 
         image_name = image.split(".")[0]
-        with open(buffers_file_path, "a", encoding="utf-8") as file:
+        with open(buffers_c_file_path, "a", encoding="utf-8") as file:
             file.write(f"// {image_name}\n")
             file.write(f"const uint16_t width_{image_name} = {width};\n")
             file.write(f"const uint16_t height_{image_name} = {height};\n")
@@ -58,6 +65,12 @@ def main():
             for buf in buffers:
                 file.write(f"{hex(buf)},")
             file.write("};\n\n")
+
+        with open(buffers_h_file_path, "a", encoding="utf-8") as file:
+            file.write(f"// {image_name}\n")
+            file.write(f"extern const uint16_t width_{image_name};\n")
+            file.write(f"extern const uint16_t height_{image_name};\n")
+            file.write(f"extern const uint8_t buf_{image_name}[];\n\n")
 
 
 if __name__ == "__main__":

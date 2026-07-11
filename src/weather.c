@@ -76,6 +76,9 @@ void weather_draw_week() {
 }
 
 void weather_cron() {
+  ESP_LOGI(TAG, "clean_screen");
+  epd_clean_screen();
+
   ESP_LOGI(TAG, "checking if wifi is connected");
   esp_err_t status;
   status = wifi_check_connection();
