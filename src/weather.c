@@ -58,6 +58,15 @@ void weather_draw_static_parts() {
   epd_write_block(32, 35, width_ramat_gan, height_ramat_gan, buf_ramat_gan);
   epd_write_block(200, 125, width_day_temp, height_day_temp, buf_day_temp);
   epd_write_block(200, 177, width_day_time, height_day_time, buf_day_time);
+
+  // dash lines over the week
+  uint8_t arr[] = {126, 136, 146, 156, 166};
+  for (size_t i = 0; i < sizeof(arr); i++) {
+    for (size_t j = 0; j < 24; j++) {
+      epd_write_block(208 + 8 * j, arr[i], width_dash_line, height_dash_line,
+                      buf_dash_line);
+    }
+  }
 }
 
 void weather_draw_week() {
